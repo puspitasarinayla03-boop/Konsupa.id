@@ -124,12 +124,53 @@ def predict():
 
 
 # ---------------------------------------------------------------------------
-# Wilayah
+# Wilayah & Tahun
 # ---------------------------------------------------------------------------
+@app.route("/api/years", methods=["GET"])
+def get_years():
+    try:
+        return _ok(ms.get_available_years())
+    except FileNotFoundError as e:
+        return _err(str(e), 503)
+    except Exception as e:
+        return _err(str(e), 500)
+
+
+@app.route("/api/years/<int:tahun>", methods=["DELETE"])
+def delete_year(tahun):
+    try:
+        years = ms.delete_uploaded_year(tahun)
+        return _ok({"years": years, "deleted": tahun})
+    except ValueError as e:
+        return _err(str(e), 400)
+    except FileNotFoundError as e:
+        return _err(str(e), 503)
+    except Exception as e:
+        return _err(str(e), 500)
+
+
+@app.route("/api/years/reset", methods=["POST"])
+def reset_years():
+    try:
+        years = ms.reset_to_baseline_years()
+        return _ok({"years": years, "message": "Data berhasil direset ke periode awal 2024–2025."})
+    except FileNotFoundError as e:
+        return _err(str(e), 503)
+    except Exception as e:
+        return _err(str(e), 500)
+
+
 @app.route("/api/wilayah", methods=["GET"])
 def get_all_wilayah():
+    tahun_raw = request.args.get("tahun", default=None)
+    tahun = None
+    if tahun_raw is not None:
+        try:
+            tahun = int(tahun_raw)
+        except ValueError:
+            return _err("Parameter 'tahun' harus berupa bilangan bulat.", 400)
     try:
-        return _ok(ms.get_all_wilayah())
+        return _ok(ms.get_all_wilayah(tahun=tahun))
     except FileNotFoundError as e:
         return _err(str(e), 503)
     except Exception as e:
@@ -142,8 +183,16 @@ def get_komoditas(nama):
     if not clean_nama or len(clean_nama) > 120:
         return _err("Nama wilayah tidak valid (harus 1-120 karakter).", 400)
 
+    tahun_raw = request.args.get("tahun", default=None)
+    tahun = None
+    if tahun_raw is not None:
+        try:
+            tahun = int(tahun_raw)
+        except ValueError:
+            return _err("Parameter 'tahun' harus berupa bilangan bulat.", 400)
+
     try:
-        data = ms.get_komoditas_detail(clean_nama)
+        data = ms.get_komoditas_detail(clean_nama, tahun=tahun)
         if data is None:
             return _err(f"Rincian komoditas untuk wilayah '{clean_nama}' tidak ditemukan.", 404)
         return _ok(data)
@@ -151,6 +200,27 @@ def get_komoditas(nama):
         return _err(str(e), 503)
     except Exception as e:
         return _err(str(e), 500)
+
+
+@app.route("/api/upload-dataset", methods=["POST"])
+def upload_dataset():
+    if "file" not in request.files:
+        return _err("File CSV wajib disertakan pada field 'file'.", 400)
+
+    uploaded_file = request.files["file"]
+    if not uploaded_file or not uploaded_file.filename:
+        return _err("Belum ada file CSV yang dipilih.", 400)
+
+    try:
+        file_bytes = uploaded_file.read()
+        result = ms.process_and_cluster_csv(file_bytes, uploaded_file.filename)
+        return _ok(result)
+    except ValueError as e:
+        return _err(str(e), 422)
+    except FileNotFoundError as e:
+        return _err(str(e), 503)
+    except Exception as e:
+        return _err(f"Terjadi kesalahan saat memproses dataset: {str(e)}", 500)
 
 
 # ---------------------------------------------------------------------------

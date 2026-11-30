@@ -13,16 +13,18 @@ import {
   Layers,
   MapPin,
   CheckCircle2,
+  RotateCcw,
 } from "lucide-react";
 import { getAllWilayah } from "../api.js";
 import preloadedWilayah from "../data/data_wilayah.json";
 import { CLUSTER_CONFIG, CLUSTER_PROFILES } from "../clusterConfig.js";
 
-function sanitizeWilayah(raw) {
+function sanitizeWilayah(raw, targetYear = null) {
   const rows = Array.isArray(raw) ? raw : [];
   const hasTahun = rows.some((item) => item.Tahun != null);
+  const yearToFilter = targetYear ?? 2025;
   const filtered = hasTahun
-    ? rows.filter((item) => item.Tahun == null || Number(item.Tahun) === 2025)
+    ? rows.filter((item) => item.Tahun == null || Number(item.Tahun) === Number(yearToFilter))
     : rows;
 
   const unique = [];
@@ -71,8 +73,15 @@ function sanitizeWilayah(raw) {
   return unique;
 }
 
-export default function PetaKlaster({ onSelectRegion, onNavigate }) {
-  const [wilayahList, setWilayahList] = useState(() => sanitizeWilayah(preloadedWilayah));
+export default function PetaKlaster({
+  availableYears = [2024, 2025],
+  selectedYear = 2025,
+  onChangeYear,
+  onResetBaseline,
+  onSelectRegion,
+  onNavigate,
+}) {
+  const [wilayahList, setWilayahList] = useState(() => sanitizeWilayah(preloadedWilayah, selectedYear));
   const [loading, setLoading] = useState(false);
 
   // Filters
@@ -83,19 +92,19 @@ export default function PetaKlaster({ onSelectRegion, onNavigate }) {
   // Hovered dot
   const [hoveredPoint, setHoveredPoint] = useState(null);
 
-  // Fetch data (optional update from backend if online)
+  // Fetch data sesuai tahun terpilih
   useEffect(() => {
-    getAllWilayah()
+    getAllWilayah(selectedYear)
       .then((res) => {
         const raw = res?.data || res || [];
         if (Array.isArray(raw) && raw.length > 0) {
-          setWilayahList(sanitizeWilayah(raw));
+          setWilayahList(sanitizeWilayah(raw, selectedYear));
         }
       })
       .catch((err) => {
         console.warn("Backend API offline, memakai data lokal terpetakan:", err);
       });
-  }, []);
+  }, [selectedYear]);
 
   // Distinct provinces
   const provinces = useMemo(() => {
@@ -158,7 +167,7 @@ export default function PetaKlaster({ onSelectRegion, onNavigate }) {
   const zeroY = toSvgY(0);
 
   return (
-    <div style={{   padding: "24px 24px 16px", display: "flex", flexDirection: "column", gap: 16 }}>
+    <div style={{ padding: "24px 24px 16px", display: "flex", flexDirection: "column", gap: 16 }}>
       {/* =========================================================================
           TOP HEADER & CONTROLS
       ========================================================================= */}
@@ -196,12 +205,37 @@ export default function PetaKlaster({ onSelectRegion, onNavigate }) {
             </span>
           </div>
           <p style={{ fontSize: 11, color: "#546E60", margin: "4px 0 0 0" }}>
-            Pemetaan 514 kabupaten/kota berdasarkan kemiripan 8 kelompok konsumsi pangan Bapanas 2025.
+            Pemetaan {wilayahList.length} kabupaten/kota berdasarkan kemiripan 8 kelompok konsumsi pangan Bapanas Tahun {selectedYear}.
           </p>
         </div>
 
         {/* Right: Controls & Filters */}
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          {/* Dropdown Pemilih Tahun */}
+          <select
+            name="filter-tahun-data"
+            autoComplete="off"
+            value={selectedYear}
+            onChange={(e) => onChangeYear && onChangeYear(Number(e.target.value))}
+            style={{
+              padding: "6px 12px",
+              borderRadius: 8,
+              border: "none",
+              background: "#134E18",
+              fontSize: 11,
+              fontWeight: 700,
+              color: "#FFFFFF",
+              outline: "none",
+              cursor: "pointer",
+            }}
+          >
+            {availableYears.map((yr) => (
+              <option key={yr} value={yr}>
+                Tahun {yr}
+              </option>
+            ))}
+          </select>
+
           {/* Filter Tipe Pola */}
           <select
             name="filter-tipe-pola"
@@ -228,32 +262,6 @@ export default function PetaKlaster({ onSelectRegion, onNavigate }) {
             ))}
           </select>
 
-          {/* Filter Provinsi */}
-          <select
-            name="filter-provinsi-daerah"
-            autoComplete="off"
-            value={filterProvinsi}
-            onChange={(e) => setFilterProvinsi(e.target.value)}
-            style={{
-              padding: "6px 12px",
-              borderRadius: 8,
-              border: "1px solid #CADED2",
-              background: "#F6FAF7",
-              fontSize: 11,
-              fontWeight: 600,
-              color: "#1C553D",
-              outline: "none",
-              cursor: "pointer",
-            }}
-          >
-            <option value="all">Semua Provinsi (38 Provinsi)</option>
-            {provinces.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
-          </select>
-
           {/* Checkbox Sorot Pola Campuran */}
           <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, fontWeight: 600, color: "#143224", cursor: "pointer" }}>
             <input
@@ -265,29 +273,28 @@ export default function PetaKlaster({ onSelectRegion, onNavigate }) {
             Sorot Pola Campuran
           </label>
 
-          {/* Button Pusatkan */}
+          {/* Button Reset Data Awal (2024–2025) */}
           <button
-            onClick={() => {
-              setFilterCluster("all");
-              setFilterProvinsi("all");
-              setHighlightBorder(false);
-            }}
+            type="button"
+            onClick={() => onResetBaseline && onResetBaseline()}
+            disabled={!availableYears.some((y) => y > 2025)}
+            title="Hapus data tahun upload tambahan dan kembalikan ke data awal 2024–2025"
             style={{
-              background: "#D1FAE5",
-              border: "1px solid #A7F3D0",
+              background: availableYears.some((y) => y > 2025) ? "#FEE2E2" : "#F3F4F6",
+              border: "none",
               borderRadius: 8,
-              padding: "6px 12px",
+              padding: "6px 11px",
               fontSize: 11,
               fontWeight: 700,
-              color: "#065F46",
+              color: availableYears.some((y) => y > 2025) ? "#991B1B" : "#9CA3AF",
               display: "flex",
               alignItems: "center",
-              gap: 4,
-              cursor: "pointer",
+              gap: 5,
+              cursor: availableYears.some((y) => y > 2025) ? "pointer" : "not-allowed",
             }}
           >
-            <Maximize2 size={12} />
-            Pusatkan
+            <RotateCcw size={12} />
+            Reset 2024–2025
           </button>
         </div>
       </div>
@@ -435,7 +442,7 @@ export default function PetaKlaster({ onSelectRegion, onNavigate }) {
               </div>
             )}
 
-              {/* Y-Axis Label (Rotated on the Left) */}
+            {/* Y-Axis Label (Rotated on the Left) */}
             <div
               style={{
                 position: "absolute",

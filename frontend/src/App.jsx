@@ -3,24 +3,69 @@
  * Layout terintegrasi dengan Header & Footer sesuai spesifikasi Figma
  */
 
-import { useState, useRef } from "react";
-import { Map, SlidersHorizontal, Cpu } from "lucide-react";
+import { useState, useRef, useEffect } from "react";
+import { Map, SlidersHorizontal, Cpu, Upload } from "lucide-react";
 import "./App.css";
 
 import JelajahWilayah from "./components/JelajahWilayah.jsx";
 import PetaKlaster from "./components/PetaKlaster.jsx";
 import CekTipePola from "./components/CekTipePola.jsx";
 import MetodologiModel from "./components/MetodologiModel.jsx";
+import UploadData from "./components/UploadData.jsx";
+import { getAvailableYears, resetBaselineYears } from "./api.js";
 
 const PAGES = [
   { id: "peta", label: "Sebaran & Jelajah Wilayah", shortTag: "Peta 514 Daerah", icon: Map },
   { id: "cek", label: "Cek Tipe Pola", shortTag: "Simulasi 8 Pangan", icon: SlidersHorizontal },
+  { id: "upload", label: "Upload Data", shortTag: "Dataset Baru", icon: Upload },
 ];
 
 export default function App() {
   const [page, setPage] = useState("peta");
   const [selectedRegion, setSelectedRegion] = useState("Kabupaten Banyumas");
+  const [availableYears, setAvailableYears] = useState([2024, 2025]);
+  const [selectedYear, setSelectedYear] = useState(2025);
+  const [lastUploadResult, setLastUploadResult] = useState(null);
   const jelajahRef = useRef(null);
+
+  const refreshYears = (preferredYear = null) => {
+    getAvailableYears()
+      .then((res) => {
+        const yrs = res?.data;
+        if (Array.isArray(yrs) && yrs.length > 0) {
+          setAvailableYears(yrs);
+          if (preferredYear && yrs.includes(preferredYear)) {
+            setSelectedYear(preferredYear);
+          } else if (!yrs.includes(selectedYear)) {
+            setSelectedYear(Math.max(...yrs));
+          }
+        }
+      })
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    refreshYears(2025);
+  }, []);
+
+  const handleUploadSuccess = (newYear) => {
+    refreshYears(newYear);
+    setSelectedYear(newYear);
+    setPage("peta");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleResetBaseline = async () => {
+    try {
+      const res = await resetBaselineYears();
+      const yrs = res?.data?.years || [2024, 2025];
+      setAvailableYears(yrs);
+      setSelectedYear(2025);
+      setLastUploadResult(null);
+    } catch (err) {
+      console.warn("Gagal reset data awal:", err);
+    }
+  };
 
   const handleNavigate = (targetPage, region = null) => {
     if (region) setSelectedRegion(region);
@@ -41,6 +86,16 @@ export default function App() {
 
   const renderPage = () => {
     switch (page) {
+      case "upload":
+        return (
+          <UploadData
+            availableYears={availableYears}
+            uploadResult={lastUploadResult}
+            onSetUploadResult={setLastUploadResult}
+            onYearsChanged={() => refreshYears()}
+            onUploadSuccess={handleUploadSuccess}
+          />
+        );
       case "metodologi":
         return <MetodologiModel onNavigate={handleNavigate} />;
       case "cek":
@@ -50,6 +105,10 @@ export default function App() {
         return (
           <div style={{ display: "flex", flexDirection: "column" }}>
             <PetaKlaster
+              availableYears={availableYears}
+              selectedYear={selectedYear}
+              onChangeYear={setSelectedYear}
+              onResetBaseline={handleResetBaseline}
               onSelectRegion={handleSelectRegionFromMap}
               onNavigate={handleNavigate}
             />
@@ -60,6 +119,7 @@ export default function App() {
             >
               <JelajahWilayah
                 initialRegion={selectedRegion}
+                selectedYear={selectedYear}
                 onNavigate={handleNavigate}
               />
             </div>

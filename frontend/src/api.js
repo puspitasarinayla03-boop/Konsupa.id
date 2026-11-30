@@ -52,11 +52,25 @@ export const predictCluster = (inputValues, excludeWilayah = null, topN = 5) =>
   });
 
 // ---------------------------------------------------------------------------
-// Wilayah
+// Wilayah & Tahun
 // ---------------------------------------------------------------------------
-export const getAllWilayah       = () => api.get("/wilayah");
-export const getKomoditasWilayah = (nama) =>
-  api.get(`/wilayah/${encodeURIComponent(nama)}/komoditas`);
+export const getAvailableYears   = () => api.get("/years");
+export const deleteUploadedYear  = (tahun) => api.delete(`/years/${tahun}`);
+export const resetBaselineYears  = () => api.post("/years/reset");
+export const getAllWilayah       = (tahun = null) =>
+  api.get("/wilayah", { params: tahun ? { tahun } : {} });
+export const getKomoditasWilayah = (nama, tahun = null) =>
+  api.get(`/wilayah/${encodeURIComponent(nama)}/komoditas`, {
+    params: tahun ? { tahun } : {},
+  });
+export const uploadDataset       = (file) => {
+  const formData = new FormData();
+  formData.append("file", file);
+  return api.post("/upload-dataset", formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+    timeout: 60000,
+  });
+};
 
 // ---------------------------------------------------------------------------
 // Klaster

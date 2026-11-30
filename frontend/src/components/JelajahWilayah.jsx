@@ -87,7 +87,7 @@ const KOMODITAS_META = {
 
 // Konfigurasi klaster GMM diimpor dari ../clusterConfig.js
 
-export default function JelajahWilayah({ initialRegion = "Kabupaten Banyumas", onNavigate }) {
+export default function JelajahWilayah({ initialRegion = "Kabupaten Banyumas", selectedYear = 2025, onNavigate }) {
   // ---------------------------------------------------------------------------
   // STATE MANAGEMENT
   // ---------------------------------------------------------------------------
@@ -114,13 +114,13 @@ export default function JelajahWilayah({ initialRegion = "Kabupaten Banyumas", o
   // DATA FETCHING & SYNCHRONIZATION
   // ---------------------------------------------------------------------------
   useEffect(() => {
-    getAllWilayah()
+    getAllWilayah(selectedYear)
       .then((res) => {
         const raw = res?.data || res || [];
         if (Array.isArray(raw) && raw.length > 0) {
           const hasTahun = raw.some((item) => item.Tahun != null);
           const filtered = hasTahun
-            ? raw.filter((item) => item.Tahun == null || Number(item.Tahun) === 2025)
+            ? raw.filter((item) => item.Tahun == null || Number(item.Tahun) === Number(selectedYear))
             : raw;
           const unique = [];
           const seen = new Set();
@@ -141,7 +141,7 @@ export default function JelajahWilayah({ initialRegion = "Kabupaten Banyumas", o
         // Fallback memakai preloadedWilayah yang sudah siap 514 daerah
         setWilayahList(preloadedWilayah);
       });
-  }, []);
+  }, [selectedYear]);
 
   // Update selected region jika initialRegion berubah dari halaman lain
   useEffect(() => {
@@ -208,7 +208,7 @@ export default function JelajahWilayah({ initialRegion = "Kabupaten Banyumas", o
     const kode = activeWilayah.Kode_Wilayah;
 
     // Coba panggil live API backend
-    getKomoditasWilayah(name)
+    getKomoditasWilayah(name, selectedYear)
       .then((res) => {
         if (res?.data) {
           setRawKomoditas(res.data);
@@ -223,7 +223,7 @@ export default function JelajahWilayah({ initialRegion = "Kabupaten Banyumas", o
         );
         setRawKomoditas(match || null);
       });
-  }, [activeWilayah]);
+  }, [activeWilayah, selectedYear]);
 
   // Daftar Provinsi
   const provinces = useMemo(() => {
@@ -496,7 +496,7 @@ export default function JelajahWilayah({ initialRegion = "Kabupaten Banyumas", o
             }}
           >
             <span style={{ width: 6, height: 6, background: "#DC2626", borderRadius: 9999 }} />
-            Basis BAPANAS 2025 (PPH 2100 kkal)
+            Basis BAPANAS {selectedYear} (PPH 2100 kkal)
           </div>
 
 
