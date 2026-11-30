@@ -4,12 +4,13 @@
  */
 
 import { useState, useRef } from "react";
-import { Map, SlidersHorizontal } from "lucide-react";
+import { Map, SlidersHorizontal, Cpu } from "lucide-react";
 import "./App.css";
 
 import JelajahWilayah from "./components/JelajahWilayah.jsx";
 import PetaKlaster from "./components/PetaKlaster.jsx";
 import CekTipePola from "./components/CekTipePola.jsx";
+import MetodologiModel from "./components/MetodologiModel.jsx";
 
 const PAGES = [
   { id: "peta", label: "Sebaran & Jelajah Wilayah", shortTag: "Peta 514 Daerah", icon: Map },
@@ -40,6 +41,8 @@ export default function App() {
 
   const renderPage = () => {
     switch (page) {
+      case "metodologi":
+        return <MetodologiModel onNavigate={handleNavigate} />;
       case "cek":
         return <CekTipePola onNavigate={handleNavigate} />;
       case "peta":
@@ -113,7 +116,32 @@ export default function App() {
           </nav>
 
           {/* Right Controls */}
-          <div className="header-meta-group">
+          <div className="header-meta-group" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <button
+              type="button"
+              onClick={() => {
+                setPage("metodologi");
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              style={{
+                background: page === "metodologi" ? "#134E18" : "#FFFFFF",
+                color: page === "metodologi" ? "#FFFFFF" : "#134E18",
+                border: "none",
+                borderRadius: 9999,
+                padding: "6px 13px",
+                fontSize: 11.5,
+                fontWeight: 700,
+                display: "flex",
+                alignItems: "center",
+                gap: 6,
+                cursor: "pointer",
+                boxShadow: "0 2px 8px rgba(19, 78, 24, 0.1)",
+                whiteSpace: "nowrap",
+              }}
+            >
+              <Cpu size={13} />
+              <span>Tentang Model</span>
+            </button>
             <div className="header-status-badge">
               <span className="header-pulse-dot" />
               <strong style={{ color: "#134E18" }}>514</strong>
